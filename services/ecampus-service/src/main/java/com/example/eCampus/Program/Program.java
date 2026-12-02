@@ -4,7 +4,6 @@ import com.example.eCampus.LearningObject.LearningObject;
 import com.example.eCampus.Module.Module;
 import java.util.ArrayList;
 import java.util.List;
-import jakarta.persistence.CascadeType;
 import jakarta.persistence.Entity;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.JoinTable;
@@ -13,7 +12,7 @@ import jakarta.persistence.ManyToMany;
 @Entity
 public class Program extends LearningObject {
 
-    @ManyToMany(cascade = CascadeType.PERSIST)
+    @ManyToMany
     @JoinTable(
         name = "program_module",
         joinColumns = @JoinColumn(name = "program_id"),
