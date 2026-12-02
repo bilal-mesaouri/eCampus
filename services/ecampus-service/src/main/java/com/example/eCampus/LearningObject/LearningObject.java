@@ -1,6 +1,7 @@
 package com.example.eCampus.LearningObject;
 
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -70,4 +71,20 @@ public abstract class LearningObject {
     }
 
     public abstract LearningObject duplicate();
+
+    public void prepareAsCopy(LocalDate newStartDate) {
+        title = title + " (copy)";
+        if (newStartDate != null && startDate != null) {
+            shiftDates(ChronoUnit.DAYS.between(startDate, newStartDate));
+        }
+    }
+
+    public void shiftDates(long days) {
+        if (startDate != null) {
+            startDate = startDate.plusDays(days);
+        }
+        if (endDate != null) {
+            endDate = endDate.plusDays(days);
+        }
+    }
 }

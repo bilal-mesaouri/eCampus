@@ -55,6 +55,12 @@ public class ProgramService {
         return programRepository.save(program);
     }
 
+    public Program duplicateProgram(Long id, LocalDate startDate) {
+        Program copy = getProgramById(id).duplicate();
+        copy.prepareAsCopy(startDate);
+        return programRepository.save(copy);
+    }
+
     public Program createProgram(Program program) {
         program.setId(null);
         List<Module> modules = resolveModules(program.getModules());

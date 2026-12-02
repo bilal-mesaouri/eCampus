@@ -4,6 +4,7 @@ import com.example.eCampus.LearningObject.LearningObject;
 import com.example.eCampus.Module.Module;
 import java.util.ArrayList;
 import java.util.List;
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Entity;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.JoinTable;
@@ -12,7 +13,7 @@ import jakarta.persistence.ManyToMany;
 @Entity
 public class Program extends LearningObject {
 
-    @ManyToMany
+    @ManyToMany(cascade = CascadeType.PERSIST)
     @JoinTable(
         name = "program_module",
         joinColumns = @JoinColumn(name = "program_id"),
@@ -38,9 +39,15 @@ public class Program extends LearningObject {
         duplicate.setDescription(getDescription());
         duplicate.setStartDate(getStartDate());
         duplicate.setEndDate(getEndDate());
-        duplicate.setModules(
-            modules == null ? new ArrayList<>() : new ArrayList<>(modules)
-        );
+        if (modules != null) {
+            modules.forEach(module -> duplicate.getModules().add(module.duplicate()));
+        }
         return duplicate;
+    }
+
+    @Override
+    public void shiftDates(long days) {
+        super.shiftDates(days);
+        modules.forEach(module -> module.shiftDates(days));
     }
 }

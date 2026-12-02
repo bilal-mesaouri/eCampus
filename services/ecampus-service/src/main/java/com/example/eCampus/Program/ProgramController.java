@@ -1,5 +1,6 @@
 package com.example.eCampus.Program;
 
+import com.example.eCampus.LearningObject.DuplicateRequest;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -41,6 +42,12 @@ public class ProgramController {
     @ResponseStatus(HttpStatus.CREATED)
     public Program createProgram(@RequestBody Program program) {
         return programService.createProgram(program);
+    }
+
+    @PostMapping("/{id}/duplicate")
+    @ResponseStatus(HttpStatus.CREATED)
+    public Program duplicateProgram(@PathVariable Long id, @RequestBody(required = false) DuplicateRequest request) {
+        return programService.duplicateProgram(id, DuplicateRequest.startDateOf(request));
     }
 
     @PutMapping("/{id}")

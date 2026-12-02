@@ -82,10 +82,16 @@ public class Module extends LearningObject {
         Module duplicate = new Module(null, getTitle(), getDescription(), threeshold);
         duplicate.setStartDate(getStartDate());
         duplicate.setEndDate(getEndDate());
-        duplicate.setActivities(
-            activities == null ? new ArrayList<>() : new ArrayList<>(activities)
-        );
+        if (activities != null) {
+            activities.forEach(activity -> duplicate.addActivity(activity.duplicate()));
+        }
         return duplicate;
+    }
+
+    @Override
+    public void shiftDates(long days) {
+        super.shiftDates(days);
+        activities.forEach(activity -> activity.shiftDates(days));
     }
 
 }
