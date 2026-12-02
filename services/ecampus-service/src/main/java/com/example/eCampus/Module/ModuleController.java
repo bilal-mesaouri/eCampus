@@ -1,6 +1,9 @@
 package com.example.eCampus.Module;
 
+import com.example.eCampus.LearningObject.DuplicateRequest;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -30,6 +33,12 @@ public class ModuleController {
     @PostMapping("/{moduleId}/activities/{activityId}")
     public Module addActivityToModule(@PathVariable Long moduleId, @PathVariable Long activityId) {
         return moduleService.addActivityToModule(moduleId, activityId);
+    }
+
+    @PostMapping("/{id}/duplicate")
+    @ResponseStatus(HttpStatus.CREATED)
+    public Module duplicateModule(@PathVariable Long id, @RequestBody(required = false) DuplicateRequest request) {
+        return moduleService.duplicateModule(id, DuplicateRequest.startDateOf(request));
     }
 
     @PostMapping

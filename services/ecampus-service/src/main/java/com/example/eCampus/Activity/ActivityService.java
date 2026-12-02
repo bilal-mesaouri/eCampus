@@ -1,5 +1,6 @@
 package com.example.eCampus.Activity;
 
+import java.time.LocalDate;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -37,6 +38,12 @@ public class ActivityService {
 		activity.setPoints(updatedActivity.getPoints());
 		activity.setDuration(updatedActivity.getDuration());
 		return activityRepository.save(activity);
+	}
+
+	public Activity duplicateActivity(Long id, LocalDate startDate) {
+		Activity copy = getActivityById(id).duplicate();
+		copy.prepareAsCopy(startDate);
+		return activityRepository.save(copy);
 	}
 
 	public void deleteActivity(Long id) {

@@ -4,6 +4,7 @@ import com.example.eCampus.Activity.Activity;
 import com.example.eCampus.Activity.ActivityRepository;
 import com.example.eCampus.Program.Program;
 import com.example.eCampus.Program.ProgramRepository;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -44,6 +45,14 @@ public class ModuleService {
     // Read - Get module by ID
     public Optional<Module> getModuleById(Long id) {
         return moduleRepository.findById(id);
+    }
+
+    public Module duplicateModule(Long id, LocalDate startDate) {
+        Module copy = moduleRepository.findById(id)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Module not found"))
+            .duplicate();
+        copy.prepareAsCopy(startDate);
+        return moduleRepository.save(copy);
     }
 
     public Module addActivityToModule(Long moduleId, Long activityId) {

@@ -1,5 +1,6 @@
 package com.example.eCampus.Activity;
 
+import com.example.eCampus.LearningObject.DuplicateRequest;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -36,6 +37,13 @@ public class ActivityController {
     public ResponseEntity<Activity> createActivity(@RequestBody Activity activity) {
         Activity createdActivity = activityService.createActivity(activity);
         return ResponseEntity.status(HttpStatus.CREATED).body(createdActivity);
+    }
+
+    @PostMapping("/{id}/duplicate")
+    public ResponseEntity<Activity> duplicateActivity(
+            @PathVariable Long id, @RequestBody(required = false) DuplicateRequest request) {
+        Activity copy = activityService.duplicateActivity(id, DuplicateRequest.startDateOf(request));
+        return ResponseEntity.status(HttpStatus.CREATED).body(copy);
     }
 
     @PutMapping("/{id}")
