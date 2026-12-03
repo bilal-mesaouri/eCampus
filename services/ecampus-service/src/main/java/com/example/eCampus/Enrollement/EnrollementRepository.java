@@ -20,4 +20,6 @@ public interface EnrollementRepository extends JpaRepository<Enrollement, Long> 
            )
         """)
     List<Learner> findSubscribedLearners(@Param("learningObjectId") Long learningObjectId);
+
+    boolean existsByLearnerIdAndLearningObjectId(Long learnerId, Long learningObjectId);
 }
