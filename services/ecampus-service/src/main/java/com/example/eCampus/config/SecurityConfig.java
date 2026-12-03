@@ -45,7 +45,7 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/login", "/register", "/learner/login", "/learner/register",
                     "/admin/login", "/csrf").permitAll()
-                .requestMatchers("/admin/register").hasAuthority("ADMIN_LEVEL_1")
+                .requestMatchers("/admin/register", "/admin/learning-objects/**").hasAuthority("ADMIN_LEVEL_1")
                 .requestMatchers("/admin/**").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.POST, "/programs/*/duplicate", "/modules/*/duplicate",
                     "/activities/*/duplicate").hasRole("ADMIN")
