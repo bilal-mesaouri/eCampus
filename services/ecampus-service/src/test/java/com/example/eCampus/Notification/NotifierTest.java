@@ -86,7 +86,7 @@ public class NotifierTest {
     private static final LocalDate TOMORROW = LocalDate.now().plusDays(1);
     private static final LocalDate FAR_FUTURE = LocalDate.now().plusDays(30);
 
-    // Replaces LoggingNotificationService in the context (Boot 4: @MockitoBean, not @MockBean).
+    // Replaces KafkaNotificationService in the context (Boot 4: @MockitoBean, not @MockBean).
     @MockitoBean
     private NotificationService notificationService;
 

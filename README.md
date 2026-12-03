@@ -16,11 +16,21 @@ services/
     src/
 ```
 
-- **eCampus:** the existing application, unchanged business behavior, port 8080.
-- **Notifications:** a minimal standalone application on port 8081. Delivery,
-  messaging, persistence, and HTTP endpoints are not implemented yet.
+- **eCampus:** the application on port 8080; publishes subscribed learners'
+  lifecycle notifications to Kafka.
+- **Notifications:** consumes Kafka notifications on a persistent consumer group
+  and logs them, preserving the previous placeholder delivery behavior. Runs on
+  port 8081; email/push delivery, persistence, and HTTP endpoints are not implemented.
+- **Kafka:** a single-node KRaft broker (no ZooKeeper) connecting the services.
 
 ## Run separately
+
+Start the broker first (Compose requires the root `.env` values documented in
+[DOCKER.md](DOCKER.md)):
+
+```sh
+docker compose up -d kafka
+```
 
 Use Java 21 and run these commands from the repository root in separate terminals:
 
@@ -36,11 +46,59 @@ eCampus requires a strong `JWT_SECRET` environment variable or an ignored
 `services/ecampus-service/src/main/resources/application-local.properties` with
 local configuration. Maven does not automatically load the root `.env` file.
 Without an explicit profile, eCampus uses the local profile and in-memory H2.
-The notification scaffold requires neither JWT configuration nor a database.
+The notification service requires a running Kafka broker, but neither JWT
+configuration nor a database.
 
 The root Maven reactor includes both services. Each service also has its own POM
 and executable JAR, and neither depends on the other application.
 See [DOCKER.md](DOCKER.md) for container startup and CI details.
+
+## Kafka notification flow
+
+```text
+LearningObjectLifecycleEvent
+  -> EnrolledLearnersNotifier (existing enrollment filtering)
+  -> KafkaNotificationService
+  -> ecampus.notifications.v1
+  -> notification-service consumer group
+  -> NotificationListener (log-only delivery)
+```
+
+Each record is keyed by learner ID and has this JSON value:
+
+```json
+{
+  "learnerId": 7,
+  "learningObjectId": 42,
+  "type": "STARTING",
+  "date": "2026-11-12"
+}
+```
+
+`type` is `STARTING`, `ENDING`, or `RESCHEDULED`; `date` is an ISO local date.
+Only notification data is sent, never user entities or password hashes. The
+services have independent Java records for this wire contract; keep their fields
+and event types compatible. Java class/type headers are not used.
+
+Both services default to `localhost:9092`. Override `KAFKA_BOOTSTRAP_SERVERS` for
+another broker and `NOTIFICATIONS_TOPIC` to change the topic in **both** services.
+Compose sets the internal broker address to `kafka:29092`.
+
+The notification service creates the main topic and `<topic>.DLT` at startup,
+each with one partition and one replica. The development broker also allows
+topic auto-creation so eCampus can publish before the consumer starts. For a
+managed broker with auto-creation disabled, provision these topics before publishing.
+The producer waits for broker acknowledgement with idempotent Kafka retries;
+send failures propagate to the existing async listener's error logging.
+The consumer commits each record after successful handling, retries processing
+twice at one-second intervals, and publishes exhausted failures to `<topic>.DLT`.
+A failed dead-letter publish is retried rather than acknowledged as handled.
+
+Consumption is at-least-once, so duplicates are possible. Records published while
+the notification service is stopped remain available within Kafka's retention
+period. There is no transactional outbox: an eCampus crash or send failure after a
+database commit can still lose a notification. Production delivery needs an
+outbox/recovery strategy and an idempotent delivery implementation.
 
 ## Git
 
