@@ -15,6 +15,8 @@ import com.example.eCampus.Module.Module;
 import com.example.eCampus.Module.ModuleRepository;
 import java.time.LocalDate;
 import java.util.Optional;
+import com.example.eCampus.Rights.RightsService;
+import com.example.eCampus.User.CurrentUserService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationEventPublisher;
@@ -32,7 +34,8 @@ class ProgramServiceDuplicateTest {
         programRepository = mock(ProgramRepository.class);
         moduleRepository = mock(ModuleRepository.class);
         programService = new ProgramService(
-            programRepository, moduleRepository, mock(ApplicationEventPublisher.class));
+            programRepository, moduleRepository, mock(ApplicationEventPublisher.class),
+            mock(RightsService.class), mock(CurrentUserService.class));
         when(programRepository.save(any(Program.class))).thenAnswer(invocation -> invocation.getArgument(0));
     }
 

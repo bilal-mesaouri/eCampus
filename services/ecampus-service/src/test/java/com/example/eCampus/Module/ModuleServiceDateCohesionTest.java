@@ -15,6 +15,8 @@ import com.example.eCampus.Program.ProgramRepository;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import com.example.eCampus.Rights.RightsService;
+import com.example.eCampus.User.CurrentUserService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
@@ -38,7 +40,9 @@ class ModuleServiceDateCohesionTest {
         moduleService = new ModuleService(
             moduleRepository,
             mock(ProgramRepository.class),
-            activityRepository
+            activityRepository,
+            mock(RightsService.class),
+            mock(CurrentUserService.class)
         );
     }
 
