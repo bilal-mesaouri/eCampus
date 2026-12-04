@@ -105,6 +105,18 @@ public abstract class LearningObject {
         return assignedAdmins;
     }
 
+    // The single direct parent (module of an activity, program of a module), or null when independent.
+    @JsonIgnore
+    public LearningObject getParent() {
+        return null;
+    }
+
+    // A missing start or end date means the LO is open on that side.
+    public boolean isOpenOn(LocalDate date) {
+        return (startDate == null || !date.isBefore(startDate))
+            && (endDate == null || !date.isAfter(endDate));
+    }
+
     public abstract LearningObject duplicate();
 
     public void prepareAsCopy(LocalDate newStartDate) {

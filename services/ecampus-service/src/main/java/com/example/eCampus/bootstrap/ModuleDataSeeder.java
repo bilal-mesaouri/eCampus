@@ -14,7 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Order(2)
 public class ModuleDataSeeder implements StartupDataSeeder {
 
-    private static final List<String> SHARED_ACTIVITY_TITLES = List.of(
+    private static final List<String> TEMPLATE_ACTIVITY_TITLES = List.of(
             "Getting Started with eCampus",
             "Campus Tour",
             "Academic Integrity Quiz");
@@ -31,7 +31,7 @@ public class ModuleDataSeeder implements StartupDataSeeder {
     @Transactional
     public void seed() {
         List<Activity> activities = activityRepository.findAll().stream()
-            .filter(activity -> SHARED_ACTIVITY_TITLES.contains(activity.getTitle()))
+            .filter(activity -> activity.getParent() == null && TEMPLATE_ACTIVITY_TITLES.contains(activity.getTitle()))
             .toList();
         List<Module> seededModules = new ArrayList<>();
 
@@ -41,10 +41,13 @@ public class ModuleDataSeeder implements StartupDataSeeder {
 
         for (Module module : seededModules) {
             for (Activity activity : activities) {
+                // An activity has a single module, so each module gets its own copy of the template.
                 boolean alreadyLinked = module.getActivities().stream()
-                        .anyMatch(existing -> existing.getId().equals(activity.getId()));
+                        .anyMatch(existing -> existing.getTitle().equals(activity.getTitle()));
                 if (!alreadyLinked) {
-                    module.addActivity(activity);
+                    Activity copy = activity.duplicate();
+                    module.addActivity(copy);
+                    activityRepository.save(copy);
                 }
             }
             moduleRepository.save(module);
