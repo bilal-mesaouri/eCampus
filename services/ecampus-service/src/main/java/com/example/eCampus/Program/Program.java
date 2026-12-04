@@ -4,20 +4,15 @@ import com.example.eCampus.LearningObject.LearningObject;
 import com.example.eCampus.Module.Module;
 import java.util.ArrayList;
 import java.util.List;
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Entity;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.JoinTable;
-import jakarta.persistence.ManyToMany;
+import jakarta.persistence.OneToMany;
 
 @Entity
 public class Program extends LearningObject {
 
-    @ManyToMany
-    @JoinTable(
-        name = "program_module",
-        joinColumns = @JoinColumn(name = "program_id"),
-        inverseJoinColumns = @JoinColumn(name = "module_id")
-    )
+    // Inverse side: the foreign key lives in Module.program. Deleting a program deletes its modules.
+    @OneToMany(mappedBy = "program", cascade = CascadeType.REMOVE)
     private List<Module> modules = new ArrayList<>();
 
     public Program() {
@@ -27,8 +22,20 @@ public class Program extends LearningObject {
         return modules;
     }
 
-    public void setModules(List<Module> modules) {
-        this.modules = modules;
+    public void addModule(Module module) {
+        module.setProgram(this);
+        if (!modules.contains(module)) {
+            modules.add(module);
+        }
+    }
+
+    // Replaces the modules: removed ones become independent, new ones point to this program.
+    public void setModules(List<Module> newModules) {
+        modules.forEach(module -> module.setProgram(null));
+        modules = new ArrayList<>();
+        if (newModules != null) {
+            newModules.forEach(this::addModule);
+        }
     }
 
     @Override
@@ -39,7 +46,7 @@ public class Program extends LearningObject {
         duplicate.setStartDate(getStartDate());
         duplicate.setEndDate(getEndDate());
         if (modules != null) {
-            modules.forEach(module -> duplicate.getModules().add(module.duplicate()));
+            modules.forEach(module -> duplicate.addModule(module.duplicate()));
         }
         return duplicate;
     }

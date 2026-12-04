@@ -2,24 +2,30 @@ package com.example.eCampus.Module;
 
 import com.example.eCampus.Activity.Activity;
 import com.example.eCampus.LearningObject.LearningObject;
+import com.example.eCampus.Program.Program;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import java.util.ArrayList;
 import java.util.List;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
-import jakarta.persistence.JoinTable;
-import jakarta.persistence.ManyToMany;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
 
 @Entity 
 public class Module extends LearningObject {
     
     private int threeshold;
-    @ManyToMany(cascade = {CascadeType.PERSIST, CascadeType.MERGE})
-    @JoinTable(
-        name = "module_activity",
-        joinColumns = @JoinColumn(name = "module_id"),
-        inverseJoinColumns = @JoinColumn(name = "activity_id")
-    )
+
+    // Owning side of Program.modules: null means the module is independent.
+    @JsonIgnore
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "program_id")
+    private Program program;
+
+    // Inverse side: the foreign key lives in Activity.module. Deleting a module deletes its activities.
+    @OneToMany(mappedBy = "module", cascade = {CascadeType.PERSIST, CascadeType.MERGE, CascadeType.REMOVE})
     private List<Activity> activities = new ArrayList<>();
 
     public Module() {
@@ -42,15 +48,31 @@ public class Module extends LearningObject {
         this.threeshold = threeshold;
     }
 
-    public void addActivity(Activity activity) {
-        if (this.activities == null) {
-            this.activities = new ArrayList<>();
-        }
-        this.activities.add(activity);
+    @JsonIgnore
+    @Override
+    public Program getParent() {
+        return program;
     }
 
-    public void setActivities(List<Activity> activities) {
-        this.activities = activities;
+    // Call through Program.addModule so both sides of the relationship stay in sync.
+    public void setProgram(Program program) {
+        this.program = program;
+    }
+
+    public void addActivity(Activity activity) {
+        activity.setModule(this);
+        if (!activities.contains(activity)) {
+            activities.add(activity);
+        }
+    }
+
+    // Replaces the activities: removed ones become independent, new ones point to this module.
+    public void setActivities(List<Activity> newActivities) {
+        activities.forEach(activity -> activity.setModule(null));
+        activities = new ArrayList<>();
+        if (newActivities != null) {
+            newActivities.forEach(this::addActivity);
+        }
     }
 
     public int getModuleDuration() {

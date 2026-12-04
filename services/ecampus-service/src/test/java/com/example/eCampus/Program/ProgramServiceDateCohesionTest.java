@@ -205,9 +205,10 @@ class ProgramServiceDateCohesionTest {
         Program existingProgram = programWithDates(PROGRAM_START, PROGRAM_END);
         existingProgram.setId(PROGRAM_ID);
         Program programDetails = programWithDates(PROGRAM_START, PROGRAM_END);
+        // The request body only references the module by id: a different object than the stored one,
+        // as Jackson would deserialize it.
+        programDetails.setModules(List.of(moduleWithDates(null, null)));
         Module module = moduleWithDates(null, null);
-        module.setId(MODULE_ID);
-        programDetails.setModules(List.of(module));
         when(programRepository.findById(PROGRAM_ID)).thenReturn(Optional.of(existingProgram));
         when(moduleRepository.findById(MODULE_ID)).thenReturn(Optional.of(module));
         when(moduleRepository.saveAll(anyList())).thenAnswer(invocation -> invocation.getArgument(0));
@@ -216,6 +217,7 @@ class ProgramServiceDateCohesionTest {
         Program result = programService.updateProgram(PROGRAM_ID, programDetails);
 
         assertSame(existingProgram, result);
+        assertSame(existingProgram, module.getParent());
         assertEquals(PROGRAM_START, module.getStartDate());
         assertEquals(PROGRAM_END, module.getEndDate());
     }

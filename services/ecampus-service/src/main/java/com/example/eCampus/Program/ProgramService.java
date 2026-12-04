@@ -44,27 +44,25 @@ public class ProgramService {
         Program program = getProgramById(programId);
         Module module = moduleRepository.findById(moduleId)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Module not found"));
+        ensureNotInAnotherProgram(program, module);
         validateModuleDates(program, List.of(module));
         moduleRepository.save(module);
-        if (program.getModules() == null) {
-            program.setModules(new ArrayList<>());
-        }
-        if (program.getModules().stream().noneMatch(existing -> moduleId.equals(existing.getId()))) {
-            program.getModules().add(module);
-        }
+        program.addModule(module);
         return programRepository.save(program);
     }
 
     public Program duplicateProgram(Long id, LocalDate startDate) {
         Program copy = getProgramById(id).duplicate();
         copy.prepareAsCopy(startDate);
+        // Program first: the modules' foreign key points to it, so it needs an id before they are inserted.
+        Program savedCopy = programRepository.save(copy);
         moduleRepository.saveAll(copy.getModules());
-        return programRepository.save(copy);
+        return savedCopy;
     }
 
     public Program createProgram(Program program) {
         program.setId(null);
-        List<Module> modules = resolveModules(program.getModules());
+        List<Module> modules = resolveModules(program, program.getModules());
         validateModuleDates(program, modules);
         moduleRepository.saveAll(modules);
         program.setModules(modules);
@@ -79,7 +77,7 @@ public class ProgramService {
         program.setDescription(programDetails.getDescription());
         program.setStartDate(programDetails.getStartDate());
         program.setEndDate(programDetails.getEndDate());
-        List<Module> modules = resolveModules(programDetails.getModules());
+        List<Module> modules = resolveModules(program, programDetails.getModules());
         validateModuleDates(program, modules);
         moduleRepository.saveAll(modules);
         program.setModules(modules);
@@ -132,7 +130,16 @@ public class ProgramService {
         programRepository.delete(getProgramById(id));
     }
 
-    private List<Module> resolveModules(List<Module> modules) {
+    // A module has at most one program: attaching it elsewhere must be an explicit detach first.
+    private void ensureNotInAnotherProgram(Program program, Module module) {
+        Program owner = module.getParent();
+        if (owner != null && !Objects.equals(owner.getId(), program.getId())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "Module " + module.getId() + " already belongs to program " + owner.getId());
+        }
+    }
+
+    private List<Module> resolveModules(Program program, List<Module> modules) {
         List<Module> resolvedModules = new ArrayList<>();
         if (modules == null) {
             return resolvedModules;
@@ -143,6 +150,7 @@ public class ProgramService {
             }
             Module existingModule = moduleRepository.findById(module.getId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Module not found"));
+            ensureNotInAnotherProgram(program, existingModule);
             if (!resolvedModules.contains(existingModule)) {
                 resolvedModules.add(existingModule);
             }

@@ -312,6 +312,8 @@ public class NotifierTest {
         program.setEndDate(endDate);
         program.setModules(List.of(modules));
         Program savedProgram = programRepository.save(program);
+        // Module.program owns the foreign key: the detached modules must be saved again to store it.
+        moduleRepository.saveAll(List.of(modules));
         createdPrograms.add(savedProgram);
         return savedProgram;
     }

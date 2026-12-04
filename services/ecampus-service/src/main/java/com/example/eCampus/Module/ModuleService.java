@@ -7,6 +7,7 @@ import com.example.eCampus.Program.ProgramRepository;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -60,16 +61,11 @@ public class ModuleService {
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Module not found"));
         Activity activity = activityRepository.findById(activityId)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Activity not found"));
+        ensureNotInAnotherModule(module, activity);
         inheritActivityDates(module, activity);
         validateActivityDates(module, List.of(activity));
         activityRepository.save(activity);
-
-        if (module.getActivities() == null) {
-            module.setActivities(new ArrayList<>());
-        }
-        if (module.getActivities().stream().noneMatch(existing -> activityId.equals(existing.getId()))) {
-            module.addActivity(activity);
-        }
+        module.addActivity(activity);
         return moduleRepository.save(module);
     }
     
@@ -81,7 +77,7 @@ public class ModuleService {
             existingModule.setTitle(moduleDetails.getTitle());
             existingModule.setDescription(moduleDetails.getDescription());
             existingModule.setThreeshold(moduleDetails.getThreeshold());
-            existingModule.setActivities(moduleDetails.getActivities());
+            existingModule.setActivities(resolveActivities(existingModule, moduleDetails.getActivities()));
             if (moduleDetails.getStartDate() != null || moduleDetails.getEndDate() != null) {
                 validateDateRange(moduleDetails);
                 validateProgramDateRanges(id, moduleDetails);
@@ -91,6 +87,35 @@ public class ModuleService {
             return moduleRepository.save(existingModule);
         }
         return null;
+    }
+
+    // An activity has at most one module: attaching it elsewhere must be an explicit detach first.
+    private void ensureNotInAnotherModule(Module module, Activity activity) {
+        Module owner = activity.getParent();
+        if (owner != null && !Objects.equals(owner.getId(), module.getId())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "Activity " + activity.getId() + " already belongs to module " + owner.getId());
+        }
+    }
+
+    // Activities in an update body are references to existing activities, found by id.
+    private List<Activity> resolveActivities(Module module, List<Activity> activities) {
+        List<Activity> resolvedActivities = new ArrayList<>();
+        if (activities == null) {
+            return resolvedActivities;
+        }
+        for (Activity activity : activities) {
+            if (activity == null || activity.getId() == null) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Each activity must have an ID");
+            }
+            Activity existingActivity = activityRepository.findById(activity.getId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Activity not found"));
+            ensureNotInAnotherModule(module, existingActivity);
+            if (!resolvedActivities.contains(existingActivity)) {
+                resolvedActivities.add(existingActivity);
+            }
+        }
+        return resolvedActivities;
     }
 
     private void validateDateRange(Module module) {
