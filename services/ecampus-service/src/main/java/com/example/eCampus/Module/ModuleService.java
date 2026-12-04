@@ -4,6 +4,8 @@ import com.example.eCampus.Activity.Activity;
 import com.example.eCampus.Activity.ActivityRepository;
 import com.example.eCampus.Program.Program;
 import com.example.eCampus.Program.ProgramRepository;
+import com.example.eCampus.Rights.RightsService;
+import com.example.eCampus.User.CurrentUserService;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -21,20 +23,35 @@ public class ModuleService {
     private final ModuleRepository moduleRepository;
     private final ProgramRepository programRepository;
     private final ActivityRepository activityRepository;
+    private final RightsService rightsService;
+    private final CurrentUserService currentUserService;
     
     public ModuleService(
         ModuleRepository moduleRepository,
         ProgramRepository programRepository,
-        ActivityRepository activityRepository
+        ActivityRepository activityRepository,
+        RightsService rightsService,
+        CurrentUserService currentUserService
     ) {
         this.moduleRepository = moduleRepository;
         this.programRepository = programRepository;
         this.activityRepository = activityRepository;
+        this.rightsService = rightsService;
+        this.currentUserService = currentUserService;
+    }
+
+    // Loads a module the current user may change; 404 otherwise.
+    private Module getAccessibleModule(Long id) {
+        Module module = moduleRepository.findById(id)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Module not found"));
+        rightsService.requireAccess(module);
+        return module;
     }
     
     // Create
     public Module createModule(Module module) {
         validateDateRange(module);
+        module.setCreatedBy(currentUserService.currentAdmin());
         return moduleRepository.save(module);
     }
     
@@ -49,18 +66,17 @@ public class ModuleService {
     }
 
     public Module duplicateModule(Long id, LocalDate startDate) {
-        Module copy = moduleRepository.findById(id)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Module not found"))
-            .duplicate();
+        Module copy = getAccessibleModule(id).duplicate();
         copy.prepareAsCopy(startDate);
+        copy.setCreatedBy(currentUserService.currentAdmin());
         return moduleRepository.save(copy);
     }
 
     public Module addActivityToModule(Long moduleId, Long activityId) {
-        Module module = moduleRepository.findById(moduleId)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Module not found"));
+        Module module = getAccessibleModule(moduleId);
         Activity activity = activityRepository.findById(activityId)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Activity not found"));
+        rightsService.requireAccess(activity);
         ensureNotInAnotherModule(module, activity);
         inheritActivityDates(module, activity);
         validateActivityDates(module, List.of(activity));
@@ -72,6 +88,7 @@ public class ModuleService {
     // Update
     public Module updateModule(Long id, Module moduleDetails) {
         Optional<Module> module = moduleRepository.findById(id);
+        module.ifPresent(rightsService::requireAccess);
         if (module.isPresent()) {
             Module existingModule = module.get();
             existingModule.setTitle(moduleDetails.getTitle());
@@ -110,6 +127,7 @@ public class ModuleService {
             }
             Activity existingActivity = activityRepository.findById(activity.getId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Activity not found"));
+            rightsService.requireAccess(existingActivity);
             ensureNotInAnotherModule(module, existingActivity);
             if (!resolvedActivities.contains(existingActivity)) {
                 resolvedActivities.add(existingActivity);
@@ -188,6 +206,6 @@ public class ModuleService {
     
     // Delete
     public void deleteModule(Long id) {
-        moduleRepository.deleteById(id);
+        moduleRepository.delete(getAccessibleModule(id));
     }
 }

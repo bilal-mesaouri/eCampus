@@ -3,6 +3,8 @@ package com.example.eCampus.Program;
 import com.example.eCampus.LearningObject.LearningObjectLifecycleEvent;
 import com.example.eCampus.Module.Module;
 import com.example.eCampus.Module.ModuleRepository;
+import com.example.eCampus.Rights.RightsService;
+import com.example.eCampus.User.CurrentUserService;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -20,15 +22,21 @@ public class ProgramService {
     private final ProgramRepository programRepository;
     private final ModuleRepository moduleRepository;
     private final ApplicationEventPublisher eventPublisher;
+    private final RightsService rightsService;
+    private final CurrentUserService currentUserService;
 
     public ProgramService(
         ProgramRepository programRepository,
         ModuleRepository moduleRepository,
-        ApplicationEventPublisher eventPublisher
+        ApplicationEventPublisher eventPublisher,
+        RightsService rightsService,
+        CurrentUserService currentUserService
     ) {
         this.programRepository = programRepository;
         this.moduleRepository = moduleRepository;
         this.eventPublisher = eventPublisher;
+        this.rightsService = rightsService;
+        this.currentUserService = currentUserService;
     }
 
     public List<Program> getAllPrograms() {
@@ -40,10 +48,18 @@ public class ProgramService {
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Program not found"));
     }
 
+    // Loads a program the current user may change; 404 otherwise.
+    private Program getAccessibleProgram(Long id) {
+        Program program = getProgramById(id);
+        rightsService.requireAccess(program);
+        return program;
+    }
+
     public Program addModuleToProgram(Long programId, Long moduleId) {
-        Program program = getProgramById(programId);
+        Program program = getAccessibleProgram(programId);
         Module module = moduleRepository.findById(moduleId)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Module not found"));
+        rightsService.requireAccess(module);
         ensureNotInAnotherProgram(program, module);
         validateModuleDates(program, List.of(module));
         moduleRepository.save(module);
@@ -52,8 +68,9 @@ public class ProgramService {
     }
 
     public Program duplicateProgram(Long id, LocalDate startDate) {
-        Program copy = getProgramById(id).duplicate();
+        Program copy = getAccessibleProgram(id).duplicate();
         copy.prepareAsCopy(startDate);
+        copy.setCreatedBy(currentUserService.currentAdmin());
         // Program first: the modules' foreign key points to it, so it needs an id before they are inserted.
         Program savedCopy = programRepository.save(copy);
         moduleRepository.saveAll(copy.getModules());
@@ -62,6 +79,7 @@ public class ProgramService {
 
     public Program createProgram(Program program) {
         program.setId(null);
+        program.setCreatedBy(currentUserService.currentAdmin());
         List<Module> modules = resolveModules(program, program.getModules());
         validateModuleDates(program, modules);
         moduleRepository.saveAll(modules);
@@ -70,7 +88,7 @@ public class ProgramService {
     }
 
     public Program updateProgram(Long id, Program programDetails) {
-        Program program = getProgramById(id);
+        Program program = getAccessibleProgram(id);
         LocalDate previousStartDate = program.getStartDate();
         LocalDate previousEndDate = program.getEndDate();
         program.setTitle(programDetails.getTitle());
@@ -127,7 +145,7 @@ public class ProgramService {
     }
 
     public void deleteProgram(Long id) {
-        programRepository.delete(getProgramById(id));
+        programRepository.delete(getAccessibleProgram(id));
     }
 
     // A module has at most one program: attaching it elsewhere must be an explicit detach first.
@@ -150,6 +168,7 @@ public class ProgramService {
             }
             Module existingModule = moduleRepository.findById(module.getId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Module not found"));
+            rightsService.requireAccess(existingModule);
             ensureNotInAnotherProgram(program, existingModule);
             if (!resolvedModules.contains(existingModule)) {
                 resolvedModules.add(existingModule);

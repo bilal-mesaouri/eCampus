@@ -15,6 +15,8 @@ import com.example.eCampus.Module.ModuleRepository;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import com.example.eCampus.Rights.RightsService;
+import com.example.eCampus.User.CurrentUserService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationEventPublisher;
@@ -39,7 +41,9 @@ class ProgramServiceDateCohesionTest {
         programService = new ProgramService(
             programRepository,
             moduleRepository,
-            mock(ApplicationEventPublisher.class)
+            mock(ApplicationEventPublisher.class),
+            mock(RightsService.class),
+            mock(CurrentUserService.class)
         );
     }
 

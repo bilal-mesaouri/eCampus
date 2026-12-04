@@ -10,6 +10,8 @@ import static org.mockito.Mockito.when;
 
 import java.time.LocalDate;
 import java.util.Optional;
+import com.example.eCampus.Rights.RightsService;
+import com.example.eCampus.User.CurrentUserService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
@@ -27,7 +29,8 @@ class ActivityServiceDuplicateTest {
     @BeforeEach
     void setUp() {
         activityRepository = mock(ActivityRepository.class);
-        activityService = new ActivityService(activityRepository);
+        activityService = new ActivityService(
+            activityRepository, mock(RightsService.class), mock(CurrentUserService.class));
         original = new Activity(1L, "Intro", "Read the intro", ActivityTypes.QUIZ, 10, 30);
         original.setStartDate(START);
         original.setEndDate(END);

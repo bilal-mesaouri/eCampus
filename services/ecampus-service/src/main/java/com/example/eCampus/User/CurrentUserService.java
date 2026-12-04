@@ -1,5 +1,6 @@
 package com.example.eCampus.User;
 
+import com.example.eCampus.Admin.Admin;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -22,5 +23,12 @@ public class CurrentUserService {
         }
         return userRepository.findByLogin(authentication.getName())
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authentication required"));
+    }
+
+    public Admin currentAdmin() {
+        if (current() instanceof Admin admin) {
+            return admin;
+        }
+        throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Admin access required");
     }
 }
