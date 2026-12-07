@@ -40,8 +40,8 @@ public class ModuleService {
         this.currentUserService = currentUserService;
     }
 
-    // Loads a module the current user may change; 404 otherwise.
-    private Module getAccessibleModule(Long id) {
+    // Loads a module the current user may read or change; 404 otherwise.
+    public Module getModuleById(Long id) {
         Module module = moduleRepository.findById(id)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Module not found"));
         rightsService.requireAccess(module);
@@ -50,6 +50,8 @@ public class ModuleService {
     
     // Create
     public Module createModule(Module module) {
+        module.setId(null);
+        module.setActivities(resolveActivities(module, module.getActivities()));
         validateDateRange(module);
         module.setCreatedBy(currentUserService.currentAdmin());
         return moduleRepository.save(module);
@@ -57,23 +59,18 @@ public class ModuleService {
     
     // Read - Get all modules
     public List<Module> getAllModules() {
-        return moduleRepository.findAll();
-    }
-    
-    // Read - Get module by ID
-    public Optional<Module> getModuleById(Long id) {
-        return moduleRepository.findById(id);
+        return rightsService.filterAccessible(moduleRepository.findAll());
     }
 
     public Module duplicateModule(Long id, LocalDate startDate) {
-        Module copy = getAccessibleModule(id).duplicate();
+        Module copy = getModuleById(id).duplicate();
         copy.prepareAsCopy(startDate);
         copy.setCreatedBy(currentUserService.currentAdmin());
         return moduleRepository.save(copy);
     }
 
     public Module addActivityToModule(Long moduleId, Long activityId) {
-        Module module = getAccessibleModule(moduleId);
+        Module module = getModuleById(moduleId);
         Activity activity = activityRepository.findById(activityId)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Activity not found"));
         rightsService.requireAccess(activity);
@@ -206,6 +203,6 @@ public class ModuleService {
     
     // Delete
     public void deleteModule(Long id) {
-        moduleRepository.delete(getAccessibleModule(id));
+        moduleRepository.delete(getModuleById(id));
     }
 }

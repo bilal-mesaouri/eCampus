@@ -9,6 +9,7 @@ import com.example.eCampus.User.CurrentUserService;
 import com.example.eCampus.User.User;
 import java.time.LocalDate;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -42,6 +43,12 @@ public class RightsService {
         if (!canAccess(currentUserService.current(), learningObject)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Learning object not found");
         }
+    }
+
+    // Keeps only the LOs the current user may access, with the same rules as requireAccess.
+    public <T extends LearningObject> List<T> filterAccessible(List<T> learningObjects) {
+        User user = currentUserService.current();
+        return learningObjects.stream().filter(learningObject -> canAccess(user, learningObject)).toList();
     }
 
     public boolean canAccess(User user, LearningObject learningObject) {

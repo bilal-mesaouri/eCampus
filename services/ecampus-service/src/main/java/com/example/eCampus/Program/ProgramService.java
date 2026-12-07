@@ -40,23 +40,19 @@ public class ProgramService {
     }
 
     public List<Program> getAllPrograms() {
-        return programRepository.findAll();
+        return rightsService.filterAccessible(programRepository.findAll());
     }
 
+    // Loads a program the current user may read or change; 404 otherwise.
     public Program getProgramById(Long id) {
-        return programRepository.findById(id)
+        Program program = programRepository.findById(id)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Program not found"));
-    }
-
-    // Loads a program the current user may change; 404 otherwise.
-    private Program getAccessibleProgram(Long id) {
-        Program program = getProgramById(id);
         rightsService.requireAccess(program);
         return program;
     }
 
     public Program addModuleToProgram(Long programId, Long moduleId) {
-        Program program = getAccessibleProgram(programId);
+        Program program = getProgramById(programId);
         Module module = moduleRepository.findById(moduleId)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Module not found"));
         rightsService.requireAccess(module);
@@ -68,7 +64,7 @@ public class ProgramService {
     }
 
     public Program duplicateProgram(Long id, LocalDate startDate) {
-        Program copy = getAccessibleProgram(id).duplicate();
+        Program copy = getProgramById(id).duplicate();
         copy.prepareAsCopy(startDate);
         copy.setCreatedBy(currentUserService.currentAdmin());
         // Program first: the modules' foreign key points to it, so it needs an id before they are inserted.
@@ -88,7 +84,7 @@ public class ProgramService {
     }
 
     public Program updateProgram(Long id, Program programDetails) {
-        Program program = getAccessibleProgram(id);
+        Program program = getProgramById(id);
         LocalDate previousStartDate = program.getStartDate();
         LocalDate previousEndDate = program.getEndDate();
         program.setTitle(programDetails.getTitle());
@@ -145,7 +141,7 @@ public class ProgramService {
     }
 
     public void deleteProgram(Long id) {
-        programRepository.delete(getAccessibleProgram(id));
+        programRepository.delete(getProgramById(id));
     }
 
     // A module has at most one program: attaching it elsewhere must be an explicit detach first.
