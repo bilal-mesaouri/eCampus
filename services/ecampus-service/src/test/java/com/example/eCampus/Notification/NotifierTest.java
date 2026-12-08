@@ -6,6 +6,7 @@ import static org.mockito.Mockito.after;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 
+import com.example.eCampus.Admin.Admin;
 import com.example.eCampus.Enrollement.Enrollement;
 import com.example.eCampus.Enrollement.EnrollementRepository;
 import com.example.eCampus.Learner.Learner;
@@ -17,6 +18,7 @@ import com.example.eCampus.Module.ModuleRepository;
 import com.example.eCampus.Program.Program;
 import com.example.eCampus.Program.ProgramRepository;
 import com.example.eCampus.Program.ProgramService;
+import com.example.eCampus.User.User;
 import com.example.eCampus.User.UserRepository;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -25,6 +27,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 /**
@@ -110,19 +114,22 @@ public class NotifierTest {
     private final List<Enrollement> createdEnrollements = new ArrayList<>();
     private final List<Program> createdPrograms = new ArrayList<>();
     private final List<Module> createdModules = new ArrayList<>();
-    private final List<Learner> createdLearners = new ArrayList<>();
+    private final List<User> createdUsers = new ArrayList<>();
 
     @AfterEach
     void cleanUp() {
+        // The context is stored per thread: without this, the login would leak into the next test.
+        SecurityContextHolder.clearContext();
+
         enrollementRepository.deleteAll(createdEnrollements);
         programRepository.deleteAll(createdPrograms);
         moduleRepository.deleteAll(createdModules);
-        userRepository.deleteAll(createdLearners);
+        userRepository.deleteAll(createdUsers);
 
         createdEnrollements.clear();
         createdPrograms.clear();
         createdModules.clear();
-        createdLearners.clear();
+        createdUsers.clear();
     }
 
     // ---------------------------------------------------------------------
@@ -243,6 +250,8 @@ public class NotifierTest {
         Program program = saveProgram("Java 101", FAR_FUTURE, FAR_FUTURE.plusDays(60));
         Learner learner = saveLearner("alice");
         enroll(learner, program);
+        // and a level 1 admin logged in (updateProgram checks rights on the current user)
+        loginAsLevel1Admin();
 
         // WHEN the program is updated through the SERVICE with a different start date
         //   (go through ProgramService, not the repository: the service publishes the event,
@@ -271,6 +280,7 @@ public class NotifierTest {
         Program program = saveProgram("Java 101", FAR_FUTURE, FAR_FUTURE.plusDays(60));
         Learner learner = saveLearner("alice");
         enroll(learner, program);
+        loginAsLevel1Admin();
 
         // WHEN only the title/description is updated (same start and end dates)
         Program changes = new Program();
@@ -291,8 +301,18 @@ public class NotifierTest {
     private Learner saveLearner(String login) {
         Learner learner = new Learner(null, login, "irrelevant-hash", "en");
         Learner savedLearner = (Learner) userRepository.save(learner);
-        createdLearners.add(savedLearner);
+        createdUsers.add(savedLearner);
         return savedLearner;
+    }
+
+    // Saves a level 1 admin and puts it in the security context, as JwtFilter does for a real request.
+    // CurrentUserService only reads the name, then loads the user from the database by login.
+    private Admin loginAsLevel1Admin() {
+        Admin admin = (Admin) userRepository.save(new Admin(null, "notifier-admin", "irrelevant-hash", 1));
+        createdUsers.add(admin);
+        SecurityContextHolder.getContext().setAuthentication(
+            new UsernamePasswordAuthenticationToken(admin.getLogin(), null, List.of()));
+        return admin;
     }
 
     private Module saveModule(String title, LocalDate startDate, LocalDate endDate) {
@@ -312,6 +332,8 @@ public class NotifierTest {
         program.setEndDate(endDate);
         program.setModules(List.of(modules));
         Program savedProgram = programRepository.save(program);
+        // Module.program owns the foreign key: the detached modules must be saved again to store it.
+        moduleRepository.saveAll(List.of(modules));
         createdPrograms.add(savedProgram);
         return savedProgram;
     }

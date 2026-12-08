@@ -27,7 +27,7 @@ public class ModuleController {
 
     @GetMapping("/{id}")
     public Module getModuleById(@PathVariable Long id) {
-        return moduleService.getModuleById(id).orElse(null);
+        return moduleService.getModuleById(id);
     }
 
     @PostMapping("/{moduleId}/activities/{activityId}")

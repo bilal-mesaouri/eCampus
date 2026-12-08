@@ -17,6 +17,8 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 @Configuration
 public class SecurityConfig {
 
+    private static final String[] LEARNING_OBJECT_PATHS = {"/programs/**", "/modules/**", "/activities/**"};
+
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
@@ -45,10 +47,12 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/login", "/register", "/learner/login", "/learner/register",
                     "/admin/login", "/csrf").permitAll()
-                .requestMatchers("/admin/register").hasAuthority("ADMIN_LEVEL_1")
+                .requestMatchers("/admin/register", "/admin/learning-objects/**").hasAuthority("ADMIN_LEVEL_1")
                 .requestMatchers("/admin/**").hasRole("ADMIN")
-                .requestMatchers(HttpMethod.POST, "/programs/*/duplicate", "/modules/*/duplicate",
-                    "/activities/*/duplicate").hasRole("ADMIN")
+                // Writes on learning objects (create, update, delete, compose, duplicate): admins level 1 and 2 only.
+                .requestMatchers(HttpMethod.POST, LEARNING_OBJECT_PATHS).hasAnyAuthority("ADMIN_LEVEL_1", "ADMIN_LEVEL_2")
+                .requestMatchers(HttpMethod.PUT, LEARNING_OBJECT_PATHS).hasAnyAuthority("ADMIN_LEVEL_1", "ADMIN_LEVEL_2")
+                .requestMatchers(HttpMethod.DELETE, LEARNING_OBJECT_PATHS).hasAnyAuthority("ADMIN_LEVEL_1", "ADMIN_LEVEL_2")
                 .anyRequest().authenticated()
             );
 

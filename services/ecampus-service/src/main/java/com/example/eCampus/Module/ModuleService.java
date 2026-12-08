@@ -4,9 +4,12 @@ import com.example.eCampus.Activity.Activity;
 import com.example.eCampus.Activity.ActivityRepository;
 import com.example.eCampus.Program.Program;
 import com.example.eCampus.Program.ProgramRepository;
+import com.example.eCampus.Rights.RightsService;
+import com.example.eCampus.User.CurrentUserService;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -20,68 +23,75 @@ public class ModuleService {
     private final ModuleRepository moduleRepository;
     private final ProgramRepository programRepository;
     private final ActivityRepository activityRepository;
+    private final RightsService rightsService;
+    private final CurrentUserService currentUserService;
     
     public ModuleService(
         ModuleRepository moduleRepository,
         ProgramRepository programRepository,
-        ActivityRepository activityRepository
+        ActivityRepository activityRepository,
+        RightsService rightsService,
+        CurrentUserService currentUserService
     ) {
         this.moduleRepository = moduleRepository;
         this.programRepository = programRepository;
         this.activityRepository = activityRepository;
+        this.rightsService = rightsService;
+        this.currentUserService = currentUserService;
+    }
+
+    // Loads a module the current user may read or change; 404 otherwise.
+    public Module getModuleById(Long id) {
+        Module module = moduleRepository.findById(id)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Module not found"));
+        rightsService.requireAccess(module);
+        return module;
     }
     
     // Create
     public Module createModule(Module module) {
+        module.setId(null);
+        module.setActivities(resolveActivities(module, module.getActivities()));
         validateDateRange(module);
+        module.setCreatedBy(currentUserService.currentAdmin());
         return moduleRepository.save(module);
     }
     
     // Read - Get all modules
     public List<Module> getAllModules() {
-        return moduleRepository.findAll();
-    }
-    
-    // Read - Get module by ID
-    public Optional<Module> getModuleById(Long id) {
-        return moduleRepository.findById(id);
+        return rightsService.filterAccessible(moduleRepository.findAll());
     }
 
     public Module duplicateModule(Long id, LocalDate startDate) {
-        Module copy = moduleRepository.findById(id)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Module not found"))
-            .duplicate();
+        Module copy = getModuleById(id).duplicate();
         copy.prepareAsCopy(startDate);
+        copy.setCreatedBy(currentUserService.currentAdmin());
         return moduleRepository.save(copy);
     }
 
     public Module addActivityToModule(Long moduleId, Long activityId) {
-        Module module = moduleRepository.findById(moduleId)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Module not found"));
+        Module module = getModuleById(moduleId);
         Activity activity = activityRepository.findById(activityId)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Activity not found"));
+        rightsService.requireAccess(activity);
+        ensureNotInAnotherModule(module, activity);
         inheritActivityDates(module, activity);
         validateActivityDates(module, List.of(activity));
         activityRepository.save(activity);
-
-        if (module.getActivities() == null) {
-            module.setActivities(new ArrayList<>());
-        }
-        if (module.getActivities().stream().noneMatch(existing -> activityId.equals(existing.getId()))) {
-            module.addActivity(activity);
-        }
+        module.addActivity(activity);
         return moduleRepository.save(module);
     }
     
     // Update
     public Module updateModule(Long id, Module moduleDetails) {
         Optional<Module> module = moduleRepository.findById(id);
+        module.ifPresent(rightsService::requireAccess);
         if (module.isPresent()) {
             Module existingModule = module.get();
             existingModule.setTitle(moduleDetails.getTitle());
             existingModule.setDescription(moduleDetails.getDescription());
             existingModule.setThreeshold(moduleDetails.getThreeshold());
-            existingModule.setActivities(moduleDetails.getActivities());
+            existingModule.setActivities(resolveActivities(existingModule, moduleDetails.getActivities()));
             if (moduleDetails.getStartDate() != null || moduleDetails.getEndDate() != null) {
                 validateDateRange(moduleDetails);
                 validateProgramDateRanges(id, moduleDetails);
@@ -91,6 +101,36 @@ public class ModuleService {
             return moduleRepository.save(existingModule);
         }
         return null;
+    }
+
+    // An activity has at most one module: attaching it elsewhere must be an explicit detach first.
+    private void ensureNotInAnotherModule(Module module, Activity activity) {
+        Module owner = activity.getParent();
+        if (owner != null && !Objects.equals(owner.getId(), module.getId())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "Activity " + activity.getId() + " already belongs to module " + owner.getId());
+        }
+    }
+
+    // Activities in an update body are references to existing activities, found by id.
+    private List<Activity> resolveActivities(Module module, List<Activity> activities) {
+        List<Activity> resolvedActivities = new ArrayList<>();
+        if (activities == null) {
+            return resolvedActivities;
+        }
+        for (Activity activity : activities) {
+            if (activity == null || activity.getId() == null) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Each activity must have an ID");
+            }
+            Activity existingActivity = activityRepository.findById(activity.getId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Activity not found"));
+            rightsService.requireAccess(existingActivity);
+            ensureNotInAnotherModule(module, existingActivity);
+            if (!resolvedActivities.contains(existingActivity)) {
+                resolvedActivities.add(existingActivity);
+            }
+        }
+        return resolvedActivities;
     }
 
     private void validateDateRange(Module module) {
@@ -163,6 +203,6 @@ public class ModuleService {
     
     // Delete
     public void deleteModule(Long id) {
-        moduleRepository.deleteById(id);
+        moduleRepository.delete(getModuleById(id));
     }
 }

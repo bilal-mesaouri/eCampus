@@ -14,6 +14,8 @@ import com.example.eCampus.Activity.ActivityTypes;
 import com.example.eCampus.Program.ProgramRepository;
 import java.time.LocalDate;
 import java.util.Optional;
+import com.example.eCampus.Rights.RightsService;
+import com.example.eCampus.User.CurrentUserService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
@@ -30,7 +32,8 @@ class ModuleServiceDuplicateTest {
     void setUp() {
         moduleRepository = mock(ModuleRepository.class);
         moduleService = new ModuleService(
-            moduleRepository, mock(ProgramRepository.class), mock(ActivityRepository.class));
+            moduleRepository, mock(ProgramRepository.class), mock(ActivityRepository.class),
+            mock(RightsService.class), mock(CurrentUserService.class));
 
         original = new Module(1L, "Basics", "First steps", 50);
         original.setStartDate(LocalDate.of(2026, 1, 1));
