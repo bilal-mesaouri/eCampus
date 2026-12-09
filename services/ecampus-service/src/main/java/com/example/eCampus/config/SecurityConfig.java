@@ -13,6 +13,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.authentication.session.NullAuthenticatedSessionStrategy;
 
 @Configuration
 public class SecurityConfig {
@@ -32,11 +33,19 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http, JwtFilter jwtFilter) throws Exception {
         http
-            .csrf(csrf -> csrf.ignoringRequestMatchers(
-                "/login", "/register", "/learner/login", "/learner/register", "/admin/login"))
+            // JwtFilter authenticates EVERY request, and with STATELESS Spring can't tell that apart from a
+            // fresh login: by default it would then change the session id and replace the CSRF token on every
+            // authenticated request, so a token fetched once would fail on the next write.
+            // Our real logins happen in AuthController, which never triggered these strategies anyway.
+            .csrf(csrf -> csrf
+                .ignoringRequestMatchers(
+                    "/login", "/register", "/learner/login", "/learner/register", "/admin/login")
+                .sessionAuthenticationStrategy(new NullAuthenticatedSessionStrategy()))
             .formLogin(form -> form.disable())
             .httpBasic(basic -> basic.disable())
-            .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+            .sessionManagement(session -> session
+                .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
+                .sessionAuthenticationStrategy(new NullAuthenticatedSessionStrategy()))
             .exceptionHandling(ex -> ex.authenticationEntryPoint((request, response, authException) -> {
                 response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
                 response.setContentType("application/json");
@@ -47,6 +56,9 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/login", "/register", "/learner/login", "/learner/register",
                     "/admin/login", "/csrf").permitAll()
+                // Spring forwards failed requests (403 CSRF, 400, 500...) to /error: without this, the
+                // error page itself requires authentication and every error is reported as a 401
+                .requestMatchers("/error").permitAll()
                 .requestMatchers("/admin/register", "/admin/learning-objects/**").hasAuthority("ADMIN_LEVEL_1")
                 .requestMatchers("/admin/**").hasRole("ADMIN")
                 // Writes on learning objects (create, update, delete, compose, duplicate): admins level 1 and 2 only.

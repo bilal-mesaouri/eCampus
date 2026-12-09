@@ -115,6 +115,23 @@ the Maven container. Without Docker access the class is reported as skipped, not
 CI runs it, since both the GitHub Actions runner and the Jenkins agent have Docker.
 The test logging configuration (`logback-test.xml`) keeps third-party logs at WARN.
 
+### End-to-end test
+
+```sh
+e2e/run.sh                 # about 1-3 minutes, mostly image builds and startup
+E2E_KEEP=true e2e/run.sh   # keep the stack afterwards, to debug
+```
+
+The script starts the whole system in its own Compose project (`ecampus-e2e`, eCampus on
+port 18080), so it runs next to the dev stack without touching its data. Through the HTTP
+API it logs in as the bootstrap admin, registers a learner, creates a program, enrolls the
+learner and changes the program's dates, then waits for the notification service to log
+the `RESCHEDULED` notification. Everything is removed at the end, pass or fail; on failure
+it prints the last logs of both services and exits with code 1.
+It needs Docker, `curl` and the root `.env` file; `jq` is used from its Docker image when
+it isn't installed. Host ports can be changed with `ECAMPUS_HOST_PORT`,
+`NOTIFICATIONS_HOST_PORT` and `KAFKA_HOST_PORT` (defaults 8080/8081/9092 for the dev stack).
+
 ## Git
 
 Both services belong to the existing repository; do not initialize nested Git

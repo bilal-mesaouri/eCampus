@@ -3,6 +3,8 @@ package com.example.eCampus.Auth;
 import com.example.eCampus.Admin.Admin;
 import com.example.eCampus.Learner.Learner;
 import com.example.eCampus.User.UserRepository;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -70,16 +72,17 @@ public class AuthController {
     }
 
     @PostMapping({"/login", "/learner/login"})
-    public ResponseEntity<?> login(@RequestBody LoginRequest loginRequest) {
-        return authenticate(loginRequest, "ROLE_LEARNER");
+    public ResponseEntity<?> login(@RequestBody LoginRequest loginRequest, HttpServletRequest request) {
+        return authenticate(loginRequest, "ROLE_LEARNER", request);
     }
 
     @PostMapping("/admin/login")
-    public ResponseEntity<?> adminLogin(@RequestBody LoginRequest loginRequest) {
-        return authenticate(loginRequest, "ROLE_ADMIN");
+    public ResponseEntity<?> adminLogin(@RequestBody LoginRequest loginRequest, HttpServletRequest request) {
+        return authenticate(loginRequest, "ROLE_ADMIN", request);
     }
 
-    private ResponseEntity<?> authenticate(LoginRequest loginRequest, String requiredAuthority) {
+    private ResponseEntity<?> authenticate(LoginRequest loginRequest, String requiredAuthority,
+                                           HttpServletRequest request) {
         if (loginRequest.getUsername() == null || loginRequest.getUsername().isBlank()
                 || loginRequest.getPassword() == null || loginRequest.getPassword().isBlank()) {
             return ResponseEntity.badRequest()
@@ -92,6 +95,12 @@ public class AuthController {
 
                 if (authentication.isAuthenticated() && authentication.getAuthorities().stream()
                     .anyMatch(authority -> authority.getAuthority().equals(requiredAuthority))) {
+                // Session fixation protection: drop any session (and its CSRF token) created before login.
+                // The client fetches a fresh token from /csrf after logging in.
+                HttpSession sessionBeforeLogin = request.getSession(false);
+                if (sessionBeforeLogin != null) {
+                    sessionBeforeLogin.invalidate();
+                }
                 String token = jwtService.generateToken(authentication);
                 ResponseCookie cookie = ResponseCookie.from("jwt", token)
                         .httpOnly(true)
@@ -131,10 +140,10 @@ public class AuthController {
         Learner user = new Learner();
         user.setLogin(registerRequest.getUsername());
         user.setHashPassword(passwordEncoder.encode(registerRequest.getPassword()));
-        userRepository.save(user);
+        Learner savedUser = userRepository.save(user);
 
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(Map.of("message", "Registration successful"));
+                .body(Map.of("message", "Registration successful", "id", savedUser.getId()));
     }
 
         @PostMapping("/admin/register")
