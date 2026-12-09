@@ -100,6 +100,21 @@ period. There is no transactional outbox: an eCampus crash or send failure after
 database commit can still lose a notification. Production delivery needs an
 outbox/recovery strategy and an idempotent delivery implementation.
 
+## Tests
+
+Run all tests with Java 21 (or through the Maven Docker image when the machine only has an older JDK):
+
+```sh
+docker run --rm --network host -v /var/run/docker.sock:/var/run/docker.sock \
+  -v "$PWD":/app -v "$HOME/.m2":/root/.m2 -w /app maven:3.9-eclipse-temurin-21 mvn test
+```
+
+`NotificationKafkaIntegrationTest` starts a real Kafka broker with Testcontainers, so it
+needs Docker: the socket mount and host network above let it start the broker from inside
+the Maven container. Without Docker access the class is reported as skipped, not failed.
+CI runs it, since both the GitHub Actions runner and the Jenkins agent have Docker.
+The test logging configuration (`logback-test.xml`) keeps third-party logs at WARN.
+
 ## Git
 
 Both services belong to the existing repository; do not initialize nested Git

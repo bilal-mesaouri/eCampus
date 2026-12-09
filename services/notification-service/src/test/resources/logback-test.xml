@@ -1,0 +1,20 @@
+<!--
+  Test-only logging (Logback loads logback-test.xml automatically, in tests only, before Spring starts,
+  so it also quiets Testcontainers). Production logging is unchanged.
+  To debug a test, temporarily lower a level, e.g. <logger name="org.springframework.kafka" level="DEBUG"/>.
+-->
+<configuration>
+    <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
+    <include resource="org/springframework/boot/logging/logback/console-appender.xml"/>
+
+    <!-- Everything else (Kafka config dumps, Spring startup, Testcontainers): warnings and errors only -->
+    <root level="WARN">
+        <appender-ref ref="CONSOLE"/>
+    </root>
+
+    <!-- Our own code stays at INFO: NotificationKafkaIntegrationTest asserts on the listener's INFO log line -->
+    <logger name="com.example" level="INFO"/>
+
+    <!-- Kafka clients warn about lost connections when the test broker stops at the end: expected, not a problem -->
+    <logger name="org.apache.kafka.clients.NetworkClient" level="ERROR"/>
+</configuration>
