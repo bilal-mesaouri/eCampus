@@ -35,4 +35,6 @@ summary, and no re-explaining a concept already explained earlier in the same co
 
 - Java 21, Spring Boot. The local machine only has JDK 11: build and run tests through Docker, e.g.
   `docker run --rm -v "$PWD":/app -v "$HOME/.m2":/root/.m2 -w /app maven:3.9-eclipse-temurin-21 mvn -pl services/ecampus-service -am test`
+  Testcontainers integration tests (e.g. `NotificationKafkaIntegrationTest`) also need
+  `--network host -v /var/run/docker.sock:/var/run/docker.sock`; without it they are skipped.
 - See also [.github/instructions/spring.instructions.md](.github/instructions/spring.instructions.md).
