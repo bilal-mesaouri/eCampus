@@ -59,6 +59,8 @@ public class SecurityConfig {
                 // Spring forwards failed requests (403 CSRF, 400, 500...) to /error: without this, the
                 // error page itself requires authentication and every error is reported as a 401
                 .requestMatchers("/error").permitAll()
+                // API documentation (springdoc): the spec and Swagger UI are public, the endpoints they list are not
+                .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                 .requestMatchers("/admin/register", "/admin/learning-objects/**").hasAuthority("ADMIN_LEVEL_1")
                 .requestMatchers("/admin/**").hasRole("ADMIN")
                 // Writes on learning objects (create, update, delete, compose, duplicate): admins level 1 and 2 only.

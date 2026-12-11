@@ -9,6 +9,8 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
+
+import java.util.HashMap;
 import java.util.Map;
 import lombok.Getter;
 import lombok.Setter;
@@ -110,10 +112,14 @@ public class AuthController {
                         .sameSite("Strict")
                         .maxAge(24 * 60 * 60)
                         .build();
-
+                HashMap<String, Object> response_body = new HashMap<>(Map.of("message", "Login successful"));
+                if( requiredAuthority == "ROLE_ADMIN"){
+                    Admin admin = (Admin) userRepository.findByLogin(loginRequest.username).get();
+                    response_body.put("privilegeLevel", admin.getPrivilegeLevel());
+                }
                 return ResponseEntity.ok()
                         .header(HttpHeaders.SET_COOKIE, cookie.toString())
-                        .body(Map.of("message", "Login successful"));
+                        .body(response_body);
             }
         } catch (BadCredentialsException e) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
