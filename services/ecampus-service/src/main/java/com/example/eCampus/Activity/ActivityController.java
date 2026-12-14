@@ -30,7 +30,7 @@ public class ActivityController {
 
     @GetMapping("/{id}")
     public Activity getActivity(@PathVariable Long id) {
-        return activityService.getActivityById(id);
+        return activityService.getActivityDetails(id);
     }
 
     @PostMapping

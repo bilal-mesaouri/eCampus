@@ -1,5 +1,6 @@
 package com.example.eCampus.Activity;
 
+import com.example.eCampus.Enrollement.EnrollementService;
 import com.example.eCampus.Rights.RightsService;
 import com.example.eCampus.User.CurrentUserService;
 import java.time.LocalDate;
@@ -16,18 +17,21 @@ public class ActivityService {
 	private final ActivityRepository activityRepository;
 	private final RightsService rightsService;
 	private final CurrentUserService currentUserService;
+	private final EnrollementService enrollementService;
 
 	public ActivityService(
 			ActivityRepository activityRepository,
 			RightsService rightsService,
-			CurrentUserService currentUserService) {
+			CurrentUserService currentUserService,
+			EnrollementService enrollementService) {
 		this.activityRepository = activityRepository;
 		this.rightsService = rightsService;
 		this.currentUserService = currentUserService;
+		this.enrollementService = enrollementService;
 	}
 
 	public List<Activity> getAllActivities() {
-		return rightsService.filterAccessible(activityRepository.findAll());
+		return enrollementService.withLearners(rightsService.filterAccessible(activityRepository.findAll()));
 	}
 
 	// Loads an activity the current user may read or change; 404 otherwise.
@@ -37,6 +41,11 @@ public class ActivityService {
 						"Activity not found with id " + id));
 		rightsService.requireAccess(activity);
 		return activity;
+	}
+
+	// Same as getActivityById, plus the enrolled learners' names for an admin when the activity is independent.
+	public Activity getActivityDetails(Long id) {
+		return enrollementService.withLearners(getActivityById(id));
 	}
 
 	public Activity createActivity(Activity activity) {

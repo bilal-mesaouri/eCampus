@@ -3,6 +3,7 @@ package com.example.eCampus.Module;
 import com.example.eCampus.Activity.Activity;
 import com.example.eCampus.LearningObject.LearningObject;
 import com.example.eCampus.Program.Program;
+import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import java.util.ArrayList;
 import java.util.List;
@@ -28,6 +29,8 @@ public class Module extends LearningObject {
     @OneToMany(mappedBy = "module", cascade = {CascadeType.PERSIST, CascadeType.MERGE, CascadeType.REMOVE})
     private List<Activity> activities = new ArrayList<>();
 
+    // Jackson 3 would otherwise build modules with the 4-arg constructor and fail on the missing threeshold.
+    @JsonCreator
     public Module() {
     }
 

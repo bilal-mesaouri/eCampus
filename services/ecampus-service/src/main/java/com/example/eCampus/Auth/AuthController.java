@@ -57,6 +57,7 @@ public class AuthController {
     public static class RegisterRequest {
         private String username;
         private String password;
+        private String name;
     }
 
     @Getter
@@ -146,6 +147,7 @@ public class AuthController {
         Learner user = new Learner();
         user.setLogin(registerRequest.getUsername());
         user.setHashPassword(passwordEncoder.encode(registerRequest.getPassword()));
+        user.setName(registerRequest.getName());
         Learner savedUser = userRepository.save(user);
 
         return ResponseEntity.status(HttpStatus.CREATED)
@@ -167,6 +169,7 @@ public class AuthController {
 
         Admin admin = new Admin(null, registerRequest.getUsername(),
             passwordEncoder.encode(registerRequest.getPassword()), registerRequest.getPrivilegeLevel());
+        admin.setName(registerRequest.getName());
         userRepository.save(admin);
 
         return ResponseEntity.status(HttpStatus.CREATED)

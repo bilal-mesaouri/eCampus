@@ -22,6 +22,14 @@ public interface EnrollementRepository extends JpaRepository<Enrollement, Long> 
         """)
     List<Learner> findSubscribedLearners(@Param("learningObjectId") Long learningObjectId);
 
+    // Learners enrolled directly in each of the given learning objects, in one query for all of them.
+    @Query("""
+        select distinct new com.example.eCampus.Enrollement.LearnerOfLearningObject(e.learningObject.id, l.name)
+        from Enrollement e join e.learner l
+        where e.learningObject.id in :learningObjectIds
+        """)
+    List<LearnerOfLearningObject> findLearnersOf(@Param("learningObjectIds") Collection<Long> learningObjectIds);
+
     boolean existsByLearnerIdAndLearningObjectId(Long learnerId, Long learningObjectId);
     boolean existsByLearner_IdAndLearningObject_IdIn(Long learnerId, Collection<Long> learningObjectIds);
 }

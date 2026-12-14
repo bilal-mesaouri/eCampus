@@ -1,5 +1,6 @@
 package com.example.eCampus.Program;
 
+import com.example.eCampus.Enrollement.EnrollementService;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -43,7 +44,8 @@ class ProgramServiceDateCohesionTest {
             moduleRepository,
             mock(ApplicationEventPublisher.class),
             mock(RightsService.class),
-            mock(CurrentUserService.class)
+            mock(CurrentUserService.class),
+            mock(EnrollementService.class)
         );
     }
 

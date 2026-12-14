@@ -1,5 +1,7 @@
 package com.example.eCampus.Admin;
 
+import java.util.List;
+
 import com.example.eCampus.User.User;
 import jakarta.persistence.Entity;
 import jakarta.validation.constraints.Max;
@@ -29,5 +31,9 @@ public class Admin extends User {
             throw new IllegalArgumentException("Privilege level must be between 1 and 3");
         }
         this.privilegeLevel = privilegeLevel;
+    }
+
+    public static List<Integer> LOAdmins() {
+        return List.of(1, 2);
     }
 }

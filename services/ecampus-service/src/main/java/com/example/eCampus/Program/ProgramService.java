@@ -1,5 +1,6 @@
 package com.example.eCampus.Program;
 
+import com.example.eCampus.Enrollement.EnrollementService;
 import com.example.eCampus.LearningObject.LearningObjectLifecycleEvent;
 import com.example.eCampus.Module.Module;
 import com.example.eCampus.Module.ModuleRepository;
@@ -24,23 +25,26 @@ public class ProgramService {
     private final ApplicationEventPublisher eventPublisher;
     private final RightsService rightsService;
     private final CurrentUserService currentUserService;
+    private final EnrollementService enrollementService;
 
     public ProgramService(
         ProgramRepository programRepository,
         ModuleRepository moduleRepository,
         ApplicationEventPublisher eventPublisher,
         RightsService rightsService,
-        CurrentUserService currentUserService
+        CurrentUserService currentUserService,
+        EnrollementService enrollementService
     ) {
         this.programRepository = programRepository;
         this.moduleRepository = moduleRepository;
         this.eventPublisher = eventPublisher;
         this.rightsService = rightsService;
         this.currentUserService = currentUserService;
+        this.enrollementService = enrollementService;
     }
 
     public List<Program> getAllPrograms() {
-        return rightsService.filterAccessible(programRepository.findAll());
+        return enrollementService.withLearners(rightsService.filterAccessible(programRepository.findAll()));
     }
 
     // Loads a program the current user may read or change; 404 otherwise.
@@ -49,6 +53,11 @@ public class ProgramService {
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Program not found"));
         rightsService.requireAccess(program);
         return program;
+    }
+
+    // Same as getProgramById, plus the enrolled learners' names when an admin is asking.
+    public Program getProgramDetails(Long id) {
+        return enrollementService.withLearners(getProgramById(id));
     }
 
     public Program addModuleToProgram(Long programId, Long moduleId) {

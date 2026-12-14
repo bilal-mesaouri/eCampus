@@ -30,7 +30,7 @@ public class ProgramController {
 
     @GetMapping("/{id}")
     public Program getProgramById(@PathVariable Long id) {
-        return programService.getProgramById(id);
+        return programService.getProgramDetails(id);
     }
 
     @PostMapping("/{programId}/modules/{moduleId}")

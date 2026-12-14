@@ -1,5 +1,6 @@
 package com.example.eCampus.Module;
 
+import com.example.eCampus.Enrollement.EnrollementService;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -33,7 +34,7 @@ class ModuleServiceDuplicateTest {
         moduleRepository = mock(ModuleRepository.class);
         moduleService = new ModuleService(
             moduleRepository, mock(ProgramRepository.class), mock(ActivityRepository.class),
-            mock(RightsService.class), mock(CurrentUserService.class));
+            mock(RightsService.class), mock(CurrentUserService.class), mock(EnrollementService.class));
 
         original = new Module(1L, "Basics", "First steps", 50);
         original.setStartDate(LocalDate.of(2026, 1, 1));

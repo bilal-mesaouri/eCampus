@@ -1,5 +1,6 @@
 package com.example.eCampus.Program;
 
+import com.example.eCampus.Enrollement.EnrollementService;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -35,7 +36,7 @@ class ProgramServiceDuplicateTest {
         moduleRepository = mock(ModuleRepository.class);
         programService = new ProgramService(
             programRepository, moduleRepository, mock(ApplicationEventPublisher.class),
-            mock(RightsService.class), mock(CurrentUserService.class));
+            mock(RightsService.class), mock(CurrentUserService.class), mock(EnrollementService.class));
         when(programRepository.save(any(Program.class))).thenAnswer(invocation -> invocation.getArgument(0));
     }
 

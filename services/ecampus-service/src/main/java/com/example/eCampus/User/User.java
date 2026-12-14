@@ -18,6 +18,7 @@ public abstract class User {
     private Long id;
     private String login;
     private String hashPassword;
+    private String name;
 
     public User() {
     }
@@ -50,5 +51,13 @@ public abstract class User {
 
     public void setHashPassword(String hashPassword) {
         this.hashPassword = hashPassword;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public void setName(String name) {
+        this.name = name;
     }
 }

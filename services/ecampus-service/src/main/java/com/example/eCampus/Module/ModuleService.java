@@ -2,6 +2,7 @@ package com.example.eCampus.Module;
 
 import com.example.eCampus.Activity.Activity;
 import com.example.eCampus.Activity.ActivityRepository;
+import com.example.eCampus.Enrollement.EnrollementService;
 import com.example.eCampus.Program.Program;
 import com.example.eCampus.Program.ProgramRepository;
 import com.example.eCampus.Rights.RightsService;
@@ -25,19 +26,22 @@ public class ModuleService {
     private final ActivityRepository activityRepository;
     private final RightsService rightsService;
     private final CurrentUserService currentUserService;
+    private final EnrollementService enrollementService;
     
     public ModuleService(
         ModuleRepository moduleRepository,
         ProgramRepository programRepository,
         ActivityRepository activityRepository,
         RightsService rightsService,
-        CurrentUserService currentUserService
+        CurrentUserService currentUserService,
+        EnrollementService enrollementService
     ) {
         this.moduleRepository = moduleRepository;
         this.programRepository = programRepository;
         this.activityRepository = activityRepository;
         this.rightsService = rightsService;
         this.currentUserService = currentUserService;
+        this.enrollementService = enrollementService;
     }
 
     // Loads a module the current user may read or change; 404 otherwise.
@@ -46,6 +50,11 @@ public class ModuleService {
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Module not found"));
         rightsService.requireAccess(module);
         return module;
+    }
+
+    // Same as getModuleById, plus the enrolled learners' names for an admin when the module is independent.
+    public Module getModuleDetails(Long id) {
+        return enrollementService.withLearners(getModuleById(id));
     }
     
     // Create
@@ -59,7 +68,7 @@ public class ModuleService {
     
     // Read - Get all modules
     public List<Module> getAllModules() {
-        return rightsService.filterAccessible(moduleRepository.findAll());
+        return enrollementService.withLearners(rightsService.filterAccessible(moduleRepository.findAll()));
     }
 
     public Module duplicateModule(Long id, LocalDate startDate) {
